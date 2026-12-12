@@ -61,13 +61,15 @@ async function open(file) {
 }
 function show() { $("editor").style.display = "block"; $("saved").textContent = ""; syncToggle(); $("content").focus(); }
 function syncToggle() { $("toggle").textContent = /^published:\s*false\s*$/m.test($("content").value) ? "Publish" : "Unpublish"; }
-$("content").oninput = syncToggle;
+let timer;
+function autosave() { clearTimeout(timer); timer = setTimeout(() => { if (!isNew && current) $("save").onclick(); else if (isNew && slug($("title").value)) $("save").onclick(); }, 1500); }
+$("content").oninput = () => { syncToggle(); autosave(); };
 $("new").onclick = () => {
   isNew = true; current = null; $("fname").textContent = "New post (file name is made from the title)";
   $("title").style.display = "block"; $("title").value = "";
-  $("content").value = "---\nlayout: post\ntitle: \n---\n\n"; show(); $("title").focus();
+  $("content").value = "---\nlayout: post\npublished: false\ntitle: \n---\n\n"; show(); $("title").focus();
 };
-$("title").oninput = () => { $("content").value = $("content").value.replace(/^title:.*$/m, "title: " + $("title").value); };
+$("title").oninput = () => { $("content").value = $("content").value.replace(/^title:.*$/m, "title: " + $("title").value); autosave(); };
 $("toggle").onclick = async () => {
   let c = $("content").value;
   if (/^published:.*$/m.test(c)) c = c.replace(/^published:\s*false\s*\n/m, "");

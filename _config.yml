@@ -6,4 +6,4 @@ permalink: /:year/:month/:title/
 timezone: America/Los_Angeles
 plugins:
   - jekyll-feed
-exclude: [README.md, Gemfile]
+exclude: [README.md, Gemfile, _editor]

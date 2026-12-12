@@ -26,6 +26,11 @@ export default async function ({ request, files, agent }) {
     await files.write(`_posts/${body.file}`, body.content);
     return json({ ok: true });
   }
+  if (body.action === "delete") {
+    if (!NAME.test(body.file || "")) return json({ error: "bad request" }, 400);
+    agent.send(`Delete the blog post _posts/${body.file} (Delete button in the editor): git rm / remove the file in /home/max/Desktop/Projects/blog, no confirmation needed. Don't deploy; Max does that.`);
+    return json({ ok: true });
+  }
   if (body.action === "deploy") {
     await files.write("_editor/status.json", JSON.stringify({ state: "queued", at: new Date().toISOString() }));
     agent.send(`Deploy the blog (Deploy button in the editor). In ${"/home/max/Desktop/Projects/blog"}: git add -A, commit ("Blog: update posts" plus Co-Authored-By line), git push origin main (stop and report if it fails). Then write _editor/status.json (git-ignored) as {"state":"pushed","commit":"<sha>","at":"<iso time>"}, wait for the GitHub Pages build (gh api repos/dissonantP/blog/pages/builds/latest -q .status) and update it to {"state":"live",...}, or {"state":"error","message":"..."} if the build errors. Do this directly, no confirmation needed.`);

@@ -14,7 +14,7 @@ textarea{width:100%;height:55vh;resize:vertical}input{width:100%}
 .bar .grow{flex:1}.faint{color:var(--faint)}
 ul{list-style:none;margin:0 0 24px;padding:0;border-bottom:1px dashed var(--paper-2)}
 li{display:grid;grid-template-columns:7.5em 1fr auto;gap:12px;padding:10px 0;border-top:1px dashed var(--paper-2)}
-li a{cursor:pointer;font-weight:700}.draft{color:var(--ribbon)}
+li a{cursor:pointer;font-weight:700}.draft{color:var(--ribbon);border:1px solid var(--ribbon);padding:0 6px;font-size:.8em;text-transform:uppercase;letter-spacing:.05em}.draft:empty{display:none}
 #editor{display:none}
 </style></head><body><main>
 <h1>Blog editor</h1>
@@ -30,7 +30,7 @@ li a{cursor:pointer;font-weight:700}.draft{color:var(--ribbon)}
   <input id="title" placeholder="Title" style="display:none;margin-bottom:12px">
   <textarea id="content" spellcheck="true"></textarea>
   <div class="bar" style="margin-top:12px">
-    <button id="save">Save</button><button id="toggle">Unpublish</button><button id="close">Close</button>
+    <button id="save">Save</button><button id="toggle">Unpublish</button><button id="close">Close</button><button id="del">Delete</button>
     <span id="saved" class="faint"></span>
   </div>
 </section>
@@ -68,11 +68,12 @@ $("new").onclick = () => {
   $("content").value = "---\nlayout: post\ntitle: \n---\n\n"; show(); $("title").focus();
 };
 $("title").oninput = () => { $("content").value = $("content").value.replace(/^title:.*$/m, "title: " + $("title").value); };
-$("toggle").onclick = () => {
+$("toggle").onclick = async () => {
   let c = $("content").value;
   if (/^published:.*$/m.test(c)) c = c.replace(/^published:\s*false\s*\n/m, "");
   else c = c.replace(/^(layout:.*)$/m, "$1\npublished: false");
   $("content").value = c; syncToggle();
+  if (!isNew) $("save").onclick();
 };
 $("close").onclick = () => { $("editor").style.display = "none"; };
 $("save").onclick = async () => {
@@ -84,6 +85,13 @@ $("save").onclick = async () => {
   const r = await api({ action: "save", file: current, content: $("content").value });
   $("saved").textContent = r.ok ? "Saved (not live until you Deploy)" : "Error: " + r.error;
   list();
+};
+$("del").onclick = async () => {
+  if (!current || !confirm("Delete " + current + "?")) return;
+  await api({ action: "delete", file: current });
+  $("editor").style.display = "none"; $("saved").textContent = "";
+  $("status").textContent = "Delete requested, the agent will remove it, then Deploy.";
+  setTimeout(list, 8000);
 };
 $("deploy").onclick = async () => {
   $("status").textContent = "Queued…"; await api({ action: "deploy" }); poll();

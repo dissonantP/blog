@@ -1,0 +1,9 @@
+title: Obscure Page Blog
+description: Notes from Obscure Page, a creative dev studio.
+url: https://dissonantp.github.io
+baseurl: /blog
+permalink: /:year/:month/:title/
+timezone: America/Los_Angeles
+plugins:
+  - jekyll-feed
+exclude: [README.md, Gemfile]

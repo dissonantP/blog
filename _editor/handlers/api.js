@@ -3,7 +3,7 @@ const NAME = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*\.md$/;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const meta = (text) => {
   const m = /^---\n([\s\S]*?)\n---/.exec(text) || [, ""];
-  const get = (k) => (new RegExp(`^${k}:\\s*(.*)$`, "m").exec(m[1]) || [, ""])[1].replace(/^["']|["']$/g, "");
+  const get = (k) => (new RegExp(`^${k}:[ \\t]*(.*)$`, "m").exec(m[1]) || [, ""])[1].replace(/^["']|["']$/g, "");
   return { title: get("title"), published: get("published") !== "false" };
 };
 

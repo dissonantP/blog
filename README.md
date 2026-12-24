@@ -8,4 +8,4 @@ Add a post: commit `_posts/YYYY-MM-DD-title.md` (front matter: `layout: post`, `
 
 The blog space's agent saves ideas it is sent in chat as unpublished posts (`published: false`) in `_posts/`. The repo is public, so Deploy does not stage unpublished posts the last commit doesn't have yet.
 
-The phone app (installable, its own address) is the `blog` app of the Pi's apps host (`services-directory/AppsHost/apps/blog`): a thin page whose chat is this space's Meatspace chat in an iframe. `_editor/index.html` is the same chat page at Meatspace's own address, without the app parts.
+The phone app (installable, its own address) is the `blog` app of the Pi's apps host (`services-directory/AppsHost/apps/blog`): a thin page that frames `_editor/index.html` (the posts list and editor with this space's Meatspace chat docked under it) at Meatspace's address.

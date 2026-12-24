@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog posts</title>
+<style>
+:root{--paper:#000;--paper-2:#2b2b2b;--ink:#fff;--faint:#b8b8b8;--ribbon:#ff4a33;--m:"Courier Prime","Courier New",monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--m)}
+main{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+h1{font:400 40px/1.1 "Special Elite","Courier New",monospace;margin:0 0 24px}
+a{color:var(--ink)}a:hover{color:var(--ribbon)}
+button,input,textarea{font:inherit;color:var(--ink);background:#111;border:1px solid var(--faint);border-radius:0;padding:8px 12px}
+button{cursor:pointer;box-shadow:3px 4px 0 var(--paper-2)}button:hover{border-color:var(--ribbon);color:var(--ribbon)}
+textarea{width:100%;height:55vh;resize:vertical}input{width:100%}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 24px}
+.bar .grow{flex:1}.faint{color:var(--faint)}
+ul{list-style:none;margin:0 0 24px;padding:0;border-bottom:1px dashed var(--paper-2)}
+li{display:grid;grid-template-columns:7.5em 1fr auto;gap:12px;padding:10px 0;border-top:1px dashed var(--paper-2)}
+li .lnk{all:unset;cursor:pointer;font-weight:700;text-align:left}li .lnk:hover{color:var(--ribbon)}.draft{color:var(--ribbon);border:1px solid var(--ribbon);padding:0 6px;font-size:.8em;text-transform:uppercase;letter-spacing:.05em}.draft:empty{display:none}
+#editor{display:none}
+</style></head><body><main>
+<h1>Blog posts</h1>
+<div class="bar">
+  <a href="./">← Chat</a><button id="new">New post</button>
+  <button id="deploy">Deploy</button>
+  <span id="status" class="faint"></span>
+  <a class="grow" style="text-align:right" href="https://dissonantp.github.io/blog/" target="_blank" rel="noopener">Live site ↗</a>
+</div>
+<ul id="posts"></ul>
+<section id="editor">
+  <p class="faint" id="fname"></p>
+  <input id="title" placeholder="Title" style="display:none;margin-bottom:12px">
+  <textarea id="content" spellcheck="true"></textarea>
+  <div class="bar" style="margin-top:12px">
+    <button id="save">Save</button><button id="toggle">Unpublish</button><button id="close">Close</button><button id="del">Delete</button>
+    <span id="saved" class="faint"></span>
+  </div>
+</section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const api = async (body, q = "") => {
+  const r = await fetch("handlers/api" + q, body ? { method: "POST", body: JSON.stringify(body) } : { cache: "no-store" });
+  return r.json();
+};
+let current = null, isNew = false, dirty = false, timer, saving = Promise.resolve(), known = [];
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const today = () => new Date().toLocaleDateString("sv");
+const say = (t) => { $("saved").textContent = t; };
+
+async function list() {
+  try {
+    const { posts } = await api(null);
+    known = posts.map((p) => p.file);
+    $("posts").innerHTML = "";
+    for (const p of posts) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="faint">${p.file.slice(0, 10)}</span><button class="lnk"></button><span class="draft">${p.published ? "" : "unpublished"}</span>`;
+      const b = li.querySelector("button");
+      b.textContent = p.title || p.file;
+      b.onclick = () => openPost(p.file);
+      $("posts").append(li);
+    }
+  } catch (e) { say("Could not load the list: " + e.message); }
+}
+// Writes are serialised; a save of the open post is flushed before switching away.
+function doSave() {
+  clearTimeout(timer);
+  if (isNew) {
+    const s = slug($("title").value);
+    if (!s) { say("Needs a title"); return saving; }
+    const f = `${today()}-${s}.md`;
+    if (known.includes(f)) { say("A post with this title already exists today"); return saving; }
+    current = f; isNew = false; $("fname").textContent = "_posts/" + current; $("title").style.display = "none";
+  }
+  if (!current) return saving;
+  const file = current, content = $("content").value;
+  dirty = false;
+  saving = saving.catch(() => {}).then(async () => {
+    try {
+      const r = await api({ action: "save", file, content });
+      if (r.ok) { say("Saved (not live until you Deploy)"); await list(); } else { dirty = true; say("Error: " + r.error); }
+    } catch (e) { dirty = true; say("Save failed: " + e.message); }
+  });
+  return saving;
+}
+async function flush() { if (dirty) await doSave(); await saving; }
+function edited() { dirty = true; say("Unsaved…"); clearTimeout(timer); timer = setTimeout(() => { if (isNew) { if (slug($("title").value)) $("title").blur(); } else doSave(); }, 1500); }
+
+async function openPost(file) {
+  await flush();
+  try {
+    const r = await api(null, "?file=" + encodeURIComponent(file));
+    if (typeof r.content !== "string") throw new Error(r.error || "no content");
+    current = file; isNew = false; dirty = false; clearTimeout(timer);
+    $("fname").textContent = "_posts/" + file; $("title").style.display = "none";
+    $("content").value = r.content; show();
+  } catch (e) { say("Could not open: " + e.message); }
+}
+function show() { $("editor").style.display = "block"; say(""); syncToggle(); $("content").focus(); }
+function syncToggle() { $("toggle").textContent = /^published:[ \t]*false[ \t]*$/m.test($("content").value) ? "Publish" : "Unpublish"; }
+$("content").oninput = () => { syncToggle(); edited(); };
+$("new").onclick = async () => {
+  await flush(); clearTimeout(timer);
+  isNew = true; current = null; dirty = false; $("fname").textContent = "New post (file name is made from the title)";
+  $("title").style.display = "block"; $("title").value = "";
+  $("content").value = "---\nlayout: post\npublished: false\ntitle: \n---\n\n"; show(); $("title").focus();
+};
+$("title").oninput = () => {
+  const t = $("title").value.replace(/"/g, '\\"');
+  $("content").value = $("content").value.replace(/^title:.*$/m, () => `title: "${t}"`); edited();
+};
+$("title").onblur = () => { if (isNew && dirty && slug($("title").value)) doSave(); };
+$("toggle").onclick = () => {
+  let c = $("content").value;
+  if (/^published:.*$/m.test(c)) c = /^published:[ \t]*false[ \t]*$/m.test(c) ? c.replace(/^published:.*\n/m, "") : c.replace(/^published:.*$/m, "published: false");
+  else c = c.replace(/^(layout:.*|---)$/m, (m) => m + "\npublished: false");
+  $("content").value = c; syncToggle(); if (isNew) dirty = true; else doSave();
+};
+$("close").onclick = async () => { await flush(); clearTimeout(timer); $("editor").style.display = "none"; };
+$("save").onclick = () => doSave();
+$("del").onclick = async () => {
+  if (!current || !confirm("Delete " + current + "?")) return;
+  clearTimeout(timer); dirty = false; const f = current; current = null;
+  await saving;
+  await api({ action: "delete", file: f });
+  $("editor").style.display = "none"; say("");
+  $("status").textContent = "Delete requested, the agent will remove it, then Deploy.";
+  setTimeout(list, 8000);
+};
+$("deploy").onclick = async () => {
+  await flush(); $("status").textContent = "Queued…"; await api({ action: "deploy" }); poll();
+};
+async function poll() {
+  for (let i = 0; i < 90; i++) {
+    let s = null; try { s = await (await fetch("status.json?" + Date.now())).json(); } catch {}
+    if (s) {
+      const t = { queued: "Queued, waiting for the agent…", pushed: "Pushed, GitHub is building…", live: "Live ✓", error: "Error: " + (s.message || "") }[s.state] || s.state;
+      $("status").textContent = t;
+      if (s.state === "live" || s.state === "error") return;
+    }
+    await new Promise((r) => setTimeout(r, 4000));
+  }
+}
+list(); poll();
+</script></body></html>

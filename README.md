@@ -5,3 +5,5 @@ Live at https://dissonantp.github.io/blog/ (obscure.page/blog redirects here). J
 Add a post: commit `_posts/YYYY-MM-DD-title.md` (front matter: `layout: post`, `title: ...`) via GitHub's web editor or git. Style follows obscure.page's DESIGN.md.
 
 `_editor/` is the Meatspace "blog" space's post editor (a Meatspace Site); Jekyll does not publish it.
+
+The blog space's agent saves ideas it is sent in chat as unpublished posts (`published: false`) in `_posts/`. The repo is public, so Deploy does not stage unpublished posts the last commit doesn't have yet.

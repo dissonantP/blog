@@ -15,7 +15,7 @@ export default async function ({ request, files, agent }) {
       if (!NAME.test(file)) return json({ error: "bad name" }, 400);
       return json({ file, content: await files.read(`_posts/${file}`) });
     }
-    const names = (await files.list("_posts")).map((f) => (typeof f === "string" ? f : f.name)).filter((n) => NAME.test(n));
+    const names = (await files.list("_posts").catch(() => [])).map((f) => (typeof f === "string" ? f : f.name)).filter((n) => NAME.test(n));
     const posts = [];
     for (const n of names.sort().reverse()) posts.push({ file: n, ...meta(await files.read(`_posts/${n}`)) });
     return json({ posts });

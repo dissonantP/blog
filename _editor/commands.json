@@ -1,1 +1,1 @@
-{"deploy": {"run": ["_editor/deploy.sh"], "timeoutSeconds": 900}}
+{"deploy": {"run": ["_editor/deploy.sh"], "timeoutSeconds": 900}, "delete": {"run": ["_editor/delete.sh"]}}

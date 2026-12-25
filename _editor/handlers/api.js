@@ -26,10 +26,5 @@ export default async function ({ request, files, agent }) {
     await files.write(`_posts/${body.file}`, body.content);
     return json({ ok: true });
   }
-  if (body.action === "delete") {
-    if (!NAME.test(body.file || "")) return json({ error: "bad request" }, 400);
-    agent.send(`Delete the blog post _posts/${body.file} (Delete button in the editor): git rm / remove the file in the blog repo, no confirmation needed. Don't deploy; the user does that.`);
-    return json({ ok: true });
-  }
   return json({ error: "unknown action" }, 400);
 }

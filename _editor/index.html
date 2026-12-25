@@ -136,10 +136,12 @@ $("del").onclick = async () => {
   if (!current || !confirm("Delete " + current + "?")) return;
   clearTimeout(timer); dirty = false; const f = current; current = null;
   await saving;
-  await api({ action: "delete", file: f });
+  const r = await fetch("commands/delete", { method: "POST", body: f });
+  const out = (await r.text()).trim().split("\n").map((l) => { try { return JSON.parse(l); } catch { return {}; } });
+  const ok = out.some((m) => m.exit === 0);
   $("editor").style.display = "none"; say("");
-  $("status").textContent = "Delete requested, the agent will remove it, then Deploy.";
-  setTimeout(list, 8000);
+  $("status").textContent = ok ? "Deleted (Deploy to take it off the live blog)" : "Delete failed: " + (out.map((m) => m.stderr).filter(Boolean).join(" ") || "HTTP " + r.status);
+  list();
 };
 let deploying = false;
 // Deploy is a Meatspace Site command (commands.json): it answers with a line of JSON per piece of output, the exit code last.

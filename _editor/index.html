@@ -122,11 +122,13 @@ $("title").oninput = () => {
   $("content").value = $("content").value.replace(/^title:.*$/m, () => `title: "${t}"`); edited();
 };
 $("title").onblur = () => { if (isNew && dirty && slug($("title").value)) doSave(); };
-$("toggle").onclick = () => {
+$("toggle").onclick = async () => {
   let c = $("content").value;
   if (/^published:.*$/m.test(c)) c = /^published:[ \t]*false[ \t]*$/m.test(c) ? c.replace(/^published:.*\n/m, "") : c.replace(/^published:.*$/m, "published: false");
   else c = c.replace(/^(layout:.*|---)$/m, (m) => m + "\npublished: false");
-  $("content").value = c; syncToggle(); if (isNew) dirty = true; else doSave();
+  $("content").value = c; syncToggle();
+  if (isNew) { dirty = true; return; }
+  await doSave(); deploy(); // publishing or unpublishing goes live (or comes down) at once
 };
 $("close").onclick = async () => { await flush(); clearTimeout(timer); $("editor").style.display = "none"; };
 $("save").onclick = () => doSave();
@@ -139,21 +141,43 @@ $("del").onclick = async () => {
   $("status").textContent = "Delete requested, the agent will remove it, then Deploy.";
   setTimeout(list, 8000);
 };
-$("deploy").onclick = async () => {
-  await flush(); $("status").textContent = "Queued…"; await api({ action: "deploy" }); poll();
-};
-async function poll() {
-  for (let i = 0; i < 90; i++) {
-    let s = null; try { s = await (await fetch("status.json?" + Date.now())).json(); } catch {}
-    if (s) {
-      const t = { queued: "Queued, waiting for the agent…", pushed: "Pushed, GitHub is building…", live: "Live ✓", error: "Error: " + (s.message || "") }[s.state] || s.state;
-      $("status").textContent = t;
-      if (s.state === "live" || s.state === "error") return;
+let deploying = false;
+// Deploy is a Meatspace Site command (commands.json): it answers with a line of JSON per piece of output, the exit code last.
+async function deploy() {
+  if (deploying) return;
+  deploying = true; $("deploy").disabled = true;
+  try {
+    await flush(); $("status").textContent = "Deploying…";
+    const r = await fetch("commands/deploy", { method: "POST" });
+    if (r.status === 409) { $("status").textContent = "A deploy is already running"; return; }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = "", exit = null, err = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      for (let i; (i = buf.indexOf("\n")) >= 0; ) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        let m; try { m = JSON.parse(line); } catch { continue; }
+        if (m.stdout) $("status").textContent = m.stdout.trim().split("\n").pop();
+        if (m.stderr) err = m.stderr.trim();
+        if ("exit" in m) exit = m;
+      }
     }
-    await new Promise((r) => setTimeout(r, 4000));
-  }
+    $("status").textContent = exit && exit.exit === 0 ? "Live ✓" : "Error: " + (err || (exit && (exit.error || exit.signal)) || "deploy failed");
+  } catch (e) { $("status").textContent = "Error: " + e.message; }
+  finally { deploying = false; $("deploy").disabled = false; }
 }
-list(); poll();
+$("deploy").onclick = deploy;
+// What the last deploy left behind, shown when the page opens.
+async function lastDeploy() {
+  try {
+    const s = await (await fetch("status.json?" + Date.now(), { cache: "no-store" })).json();
+    $("status").textContent = { live: "Last deploy: live ✓", error: "Last deploy failed: " + (s.message || ""), pushed: "Last deploy: pushed, build unknown" }[s.state] || "";
+  } catch {}
+}
+list(); lastDeploy();
 
 // --- chat panel under the page: the blog space's own chat, its top edge drags ---
 (() => {

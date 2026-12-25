@@ -31,10 +31,5 @@ export default async function ({ request, files, agent }) {
     agent.send(`Delete the blog post _posts/${body.file} (Delete button in the editor): git rm / remove the file in the blog repo, no confirmation needed. Don't deploy; the user does that.`);
     return json({ ok: true });
   }
-  if (body.action === "deploy") {
-    await files.write("_editor/status.json", JSON.stringify({ state: "queued", at: new Date().toISOString() }));
-    agent.send(`Deploy the blog (Deploy button in the editor). In the blog repo (your working directory): git add -A, then unstage each unpublished post git doesn't track yet (a file in _posts/ with "published: false" in its front matter that is not in the last commit, i.e. "git cat-file -e HEAD:<file>" fails: "git reset -q -- <file>"), so logged ideas never reach the public repo; commit ("Blog: update posts" plus Co-Authored-By line), git push origin main (stop and report if it fails). Then write _editor/status.json (git-ignored) as {"state":"pushed","commit":"<sha>","at":"<iso time>"}, wait for the GitHub Pages build (gh api repos/dissonantP/blog/pages/builds/latest -q .status) and update it to {"state":"live",...}, or {"state":"error","message":"..."} if the build errors. Do this directly, no confirmation needed.`);
-    return json({ ok: true });
-  }
   return json({ error: "unknown action" }, 400);
 }
